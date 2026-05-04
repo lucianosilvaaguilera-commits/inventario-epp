@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inventario EPP — MEL</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#3b82f6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="EPP MEL">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root {
+  --bg: #0f1117; --surface: #181c27; --surface2: #1e2333;
+  --border: #2a2f42; --border2: #363d54;
+  --accent: #3b82f6; --accent-dim: #1e3a6b;
+  --green: #22c55e; --green-dim: #14532d;
+  --red: #ef4444; --red-dim: #450a0a;
+  --amber: #f59e0b; --amber-dim: #451a03;
+  --text: #e8eaf0; --text2: #8b90a7; --text3: #555c78;
+  --mono: 'IBM Plex Mono', monospace; --sans: 'IBM Plex Sans', sans-serif;
+  --radius: 10px; --radius-sm: 6px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 14px; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; }
+
+.header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 20px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 50; }
+.header-logo { width: 36px; height: 36px; background: var(--accent); border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.header-logo svg { width: 20px; height: 20px; }
+.header-title { flex: 1; }
+.header-title h1 { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: -.2px; }
+.header-title p { font-size: 11px; color: var(--text2); margin-top: 1px; font-family: var(--mono); }
+.header-right { display: flex; align-items: center; gap: 8px; }
+.sync-status { font-size: 11px; font-family: var(--mono); padding: 4px 9px; border-radius: 4px; border: 1px solid var(--border); color: var(--text3); white-space: nowrap; }
+.sync-status.ok { color: var(--green); border-color: #166534; background: var(--green-dim); }
+.sync-status.err { color: var(--red); border-color: #7f1d1d; background: var(--red-dim); }
+.sync-status.loading { color: var(--amber); border-color: #92400e; background: var(--amber-dim); }
+.btn-nuevo { display: flex; align-items: center; gap: 6px; padding: 7px 13px; background: var(--accent); color: white; border: none; border-radius: var(--radius-sm); font-family: var(--sans); font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.btn-nuevo:hover { background: #2563eb; }
+.btn-nuevo svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+.main { padding: 16px; max-width: 900px; margin: 0 auto; }
+.stats { display: grid; grid-template-columns: repeat(5,1fr); gap: 8px; margin-bottom: 16px; }
+.stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; text-align: center; }
+.stat-n { font-size: 22px; font-weight: 600; font-family: var(--mono); color: var(--text); }
+.stat-n.green { color: var(--green); } .stat-n.red { color: var(--red); } .stat-n.amber { color: var(--amber); }
+.stat-l { font-size: 10px; color: var(--text3); margin-top: 2px; text-transform: uppercase; letter-spacing: .5px; }
+
+.search-wrap { margin-bottom: 12px; }
+.search-box { position: relative; }
+.search-box svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--text3); pointer-events: none; }
+.search-box input { width: 100%; padding: 10px 10px 10px 34px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-family: var(--mono); font-size: 13px; }
+.search-box input:focus { outline: none; border-color: var(--accent); }
+.search-box input::placeholder { color: var(--text3); }
+
+.pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.pill { font-size: 11px; padding: 5px 11px; border-radius: 20px; border: 1px solid var(--border); background: transparent; color: var(--text2); cursor: pointer; white-space: nowrap; transition: all .15s; }
+.pill:hover { border-color: var(--border2); color: var(--text); }
+.pill.on { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); font-weight: 500; }
+
+.section-lbl { font-size: 11px; color: var(--text3); margin-bottom: 10px; font-family: var(--mono); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 8px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; cursor: pointer; transition: border-color .15s, background .15s; position: relative; overflow: hidden; }
+.card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--border2); border-radius: 10px 0 0 10px; }
+.card.has-stock::before { background: var(--green); }
+.card.no-stock::before { background: var(--red); }
+.card.critico::before { background: var(--amber); }
+.card:hover { border-color: var(--border2); background: var(--surface2); }
+.card-sku { font-family: var(--mono); font-size: 10px; color: var(--accent); background: var(--accent-dim); padding: 2px 6px; border-radius: 3px; display: inline-block; margin-bottom: 7px; }
+.card-name { font-size: 12px; font-weight: 500; color: var(--text); line-height: 1.35; margin-bottom: 8px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; min-height: 48px; }
+.card-cat { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 8px; }
+.card-footer { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.badge { font-size: 10px; font-weight: 500; font-family: var(--mono); padding: 2px 6px; border-radius: 4px; }
+.badge.ok { background: var(--green-dim); color: var(--green); border: 1px solid #166534; }
+.badge.sin { background: var(--red-dim); color: var(--red); border: 1px solid #7f1d1d; }
+.badge.nd { background: var(--surface2); color: var(--text3); border: 1px solid var(--border); }
+.badge.warn { background: var(--amber-dim); color: var(--amber); border: 1px solid #92400e; }
+.pill.critico { background: #2d1a00; border-color: var(--amber); color: var(--amber); font-weight: 500; }
+.card-zona { font-size: 10px; color: var(--text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70px; }
+.empty { text-align: center; padding: 3rem; color: var(--text3); font-size: 13px; grid-column: 1/-1; }
+.loading-grid { text-align: center; padding: 3rem; color: var(--text2); font-size: 13px; grid-column: 1/-1; font-family: var(--mono); }
+
+.overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 100; align-items: flex-start; justify-content: center; padding: 20px 16px; overflow-y: auto; }
+.overlay.show { display: flex; }
+.modal { background: var(--surface); border: 1px solid var(--border2); border-radius: 14px; width: min(480px, 100%); margin: auto; overflow: hidden; }
+.modal-top { background: var(--surface2); border-bottom: 1px solid var(--border); padding: 16px 18px; display: flex; align-items: flex-start; gap: 10px; }
+.m-sku { font-family: var(--mono); font-size: 11px; color: var(--accent); background: var(--accent-dim); border: 1px solid var(--accent); padding: 3px 7px; border-radius: 4px; white-space: nowrap; flex-shrink: 0; margin-top: 2px; }
+.m-name { flex: 1; font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.4; }
+.m-close { font-size: 20px; color: var(--text3); cursor: pointer; flex-shrink: 0; background: none; border: none; line-height: 1; }
+.m-close:hover { color: var(--text); }
+.m-cat { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--text3); margin-top: 4px; font-family: var(--mono); }
+.modal-body { padding: 16px 18px; }
+.info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.info-box { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; }
+.info-box .lbl { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 3px; font-family: var(--mono); }
+.info-box .val { font-size: 14px; font-weight: 500; color: var(--text); font-family: var(--mono); }
+.info-box .val.green { color: var(--green); } .info-box .val.red { color: var(--red); } .info-box .val.amber { color: var(--amber); }
+.divider { height: 1px; background: var(--border); margin: 14px 0; }
+.section-edit-lbl { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 10px; font-family: var(--mono); }
+.edit-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+.edit-row label { font-size: 12px; color: var(--text2); width: 90px; flex-shrink: 0; }
+.edit-row input, .edit-row textarea { flex: 1; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-family: var(--mono); font-size: 12px; }
+.edit-row input:focus, .edit-row textarea:focus { outline: none; border-color: var(--accent); }
+.edit-row input[type=number] { max-width: 110px; text-align: center; }
+.edit-row textarea { resize: none; }
+.btn-row { display: flex; gap: 8px; margin-top: 14px; }
+.btn-primary { flex: 1; padding: 10px; background: var(--accent); color: white; border: none; border-radius: var(--radius-sm); font-family: var(--sans); font-size: 13px; font-weight: 500; cursor: pointer; }
+.btn-primary:hover { background: #2563eb; }
+.btn-primary:disabled { background: var(--border2); cursor: not-allowed; }
+.btn-secondary { padding: 10px 18px; background: transparent; color: var(--text2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--sans); font-size: 13px; cursor: pointer; }
+.btn-secondary:hover { background: var(--surface2); }
+.btn-danger { padding: 10px 14px; background: transparent; color: var(--red); border: 1px solid var(--red-dim); border-radius: var(--radius-sm); font-family: var(--sans); font-size: 13px; cursor: pointer; }
+.btn-danger:hover { background: var(--red-dim); }
+.confirm-box { background: var(--red-dim); border: 1px solid #7f1d1d; border-radius: var(--radius-sm); padding: 12px 14px; margin-top: 12px; display: none; }
+.confirm-box p { font-size: 12px; color: #fca5a5; margin-bottom: 10px; line-height: 1.5; }
+.modal-nuevo-top { background: var(--surface2); border-bottom: 1px solid var(--border); padding: 16px 18px; display: flex; align-items: center; justify-content: space-between; }
+.modal-nuevo-top h2 { font-size: 15px; font-weight: 600; color: var(--text); }
+.form-row { margin-bottom: 10px; }
+.form-row label { display: block; font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .4px; font-family: var(--mono); margin-bottom: 5px; }
+.form-row input, .form-row select { width: 100%; padding: 9px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-family: var(--mono); font-size: 13px; }
+.form-row input:focus, .form-row select:focus { outline: none; border-color: var(--accent); }
+.form-row select option { background: var(--surface); }
+.form-error { font-size: 11px; color: var(--red); margin-top: 5px; display: none; }
+
+@media (max-width: 500px) {
+  .stats { grid-template-columns: repeat(3,1fr); }
+  .grid { grid-template-columns: repeat(2,1fr); }
+  .info-grid { grid-template-columns: 1fr; }
+  .btn-nuevo span { display: none; }
+  .sync-status { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+      <path d="M2 17l10 5 10-5"/>
+      <path d="M2 12l10 5 10-5"/>
+    </svg>
+  </div>
+  <div class="header-title">
+    <h1>Inventario EPP</h1>
+    <p>MEL · Minera Escondida Limitada · Ferronor</p>
+  </div>
+  <div class="header-right">
+    <div class="sync-status loading" id="sync-status">Conectando...</div>
+    <button class="btn-nuevo" onclick="abrirNuevo()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      <span>Nuevo producto</span>
+    </button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="stats">
+    <div class="stat"><div class="stat-n" id="s-total">—</div><div class="stat-l">Productos</div></div>
+    <div class="stat"><div class="stat-n" id="s-cats">—</div><div class="stat-l">Categorías</div></div>
+    <div class="stat"><div class="stat-n green" id="s-con">0</div><div class="stat-l">Con stock</div></div>
+    <div class="stat"><div class="stat-n red" id="s-sin">0</div><div class="stat-l">Sin stock</div></div>
+    <div class="stat" style="cursor:pointer" onclick="filtrarCriticos()"><div class="stat-n amber" id="s-crit">0</div><div class="stat-l">⚠ Stock crítico</div></div>
+  </div>
+  <div class="search-wrap">
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="text" id="q" placeholder="Buscar por SKU o nombre..." autocomplete="off">
+    </div>
+  </div>
+  <div class="pills" id="pills"></div>
+  <div class="section-lbl" id="lbl"></div>
+  <div class="grid" id="grid"><div class="loading-grid">Cargando inventario desde Google Sheets...</div></div>
+</div>
+
+<!-- MODAL DETALLE -->
+<div class="overlay" id="overlay-detalle">
+  <div class="modal">
+    <div class="modal-top">
+      <span class="m-sku" id="m-sku"></span>
+      <div style="flex:1">
+        <div class="m-name" id="m-name"></div>
+        <div class="m-cat" id="m-cat"></div>
+      </div>
+      <button class="m-close" onclick="cerrarDetalle()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="info-grid">
+        <div class="info-box"><div class="lbl">Stock actual</div><div class="val" id="m-stock">—</div></div>
+        <div class="info-box"><div class="lbl">Zona / Ubicación</div><div class="val" id="m-zona" style="font-size:13px">—</div></div>
+        <div class="info-box"><div class="lbl">Stock mínimo</div><div class="val" id="m-stock-min" style="font-size:13px">—</div></div>
+        <div class="info-box"><div class="lbl">Estado</div><div class="val" id="m-estado">—</div></div>
+      </div>
+      <div id="m-obs-box" style="display:none;margin-bottom:14px">
+        <div class="info-box"><div class="lbl">Observaciones</div><div class="val" id="m-obs" style="font-size:12px;font-weight:400;color:var(--text2);margin-top:2px;white-space:pre-wrap"></div></div>
+      </div>
+      <div class="divider"></div>
+      <div class="section-edit-lbl">Actualizar inventario</div>
+      <div class="edit-row">
+        <label>Stock actual:</label>
+        <input type="number" id="e-stock" min="0" placeholder="0">
+      </div>
+      <div class="edit-row">
+        <label>Stock mínimo:</label>
+        <input type="number" id="e-stock-min" min="0" placeholder="0" title="Alerta cuando el stock baje de este número">
+      </div>
+      <div class="edit-row">
+        <label>Zona / Rack:</label>
+        <input type="text" id="e-zona" placeholder="Ej: Estante A3, Rack 2-B">
+      </div>
+      <div class="edit-row" style="align-items:flex-start">
+        <label style="padding-top:8px">Observación:</label>
+        <textarea id="e-obs" rows="2" placeholder="Notas, condición del producto..."></textarea>
+      </div>
+      <div class="btn-row">
+        <button class="btn-danger" onclick="toggleEliminar()">Eliminar</button>
+        <button class="btn-secondary" onclick="cerrarDetalle()">Cancelar</button>
+        <button class="btn-primary" id="btn-guardar" onclick="guardarDetalle()">Guardar</button>
+      </div>
+      <div class="confirm-box" id="confirm-eliminar">
+        <p>¿Eliminar este producto del inventario? Esta acción no se puede deshacer.</p>
+        <div class="btn-row" style="margin-top:0">
+          <button class="btn-secondary" onclick="toggleEliminar()">Cancelar</button>
+          <button class="btn-danger" onclick="confirmarEliminar()" style="flex:1">Sí, eliminar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL NUEVO -->
+<div class="overlay" id="overlay-nuevo">
+  <div class="modal">
+    <div class="modal-nuevo-top">
+      <h2>Agregar producto</h2>
+      <button class="m-close" onclick="cerrarNuevo()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <label>Código SKU</label>
+        <input type="text" id="n-sku" placeholder="Ej: 14010205" autocomplete="off">
+        <div class="form-error" id="err-sku">Este SKU ya existe en el catálogo.</div>
+      </div>
+      <div class="form-row">
+        <label>Nombre del producto</label>
+        <input type="text" id="n-nombre" placeholder="Ej: BOTIN SEGURIDAD DIELÉCTRICO">
+      </div>
+      <div class="form-row">
+        <label>Categoría</label>
+        <select id="n-cat">
+          <option value="">Seleccionar categoría...</option>
+          <option>CALZADO</option><option>GUANTES</option><option>OTROS</option>
+          <option>PROTECCION AUDITIVA</option><option>PROTECCION CABEZA</option>
+          <option>PROTECCION RESPIRATORIA</option><option>PROTECCION SOLAR</option>
+          <option>PROTECCION VISUAL</option><option>VESTIMENTA</option>
+        </select>
+      </div>
+      <div class="divider"></div>
+      <div class="section-edit-lbl">Stock inicial (opcional)</div>
+      <div class="edit-row">
+        <label>Stock:</label>
+        <input type="number" id="n-stock" min="0" placeholder="0">
+      </div>
+      <div class="edit-row">
+        <label>Zona / Rack:</label>
+        <input type="text" id="n-zona" placeholder="Ej: Estante A3">
+      </div>
+      <div class="edit-row" style="align-items:flex-start">
+        <label style="padding-top:8px">Observación:</label>
+        <textarea id="n-obs" rows="2" placeholder="Notas adicionales..."></textarea>
+      </div>
+      <div class="btn-row">
+        <button class="btn-secondary" onclick="cerrarNuevo()">Cancelar</button>
+        <button class="btn-primary" id="btn-agregar" onclick="guardarNuevo()">Agregar producto</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CONFIGURACIÓN ──────────────────────────────────────────────────────────
+const SHEET_ID = '1ueaN9h_51b_LI7yi3nT5xMvLUZH1Wj9WS9nZ-Zp4nMk';
+const SHEET_NAME = 'Hoja 1';
+// Columns: sku | nombre | categoria | stock | zona | obs | stock_min
+const CLIENT_EMAIL = 'epp-bodega@epp-inventario.iam.gserviceaccount.com';
+const PRIVATE_KEY = `-----BEGIN PRIVATE KEY-----
+MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCkLZIkhu5CbAuS
+k6tZHnrJDqEsrxqEF5e3C629uQGqLiPe9IC0+rXcfH5LiRj7BTNAWoni5tpU+xHS
+OJqqgHVeQ26Z8JO6yA7jL8BXjO+xwrnVPfMoBPB6XorsyivGzNETKdGxDPA+0t4a
+kxxKDjqA+Dr0Dbg4B3oAodiOJGzAS3ZLfgPJt9B/rcLQ2DKQkvuhj9PW06t+GNNX
+T+RUdt4Rf8PVUcdxxHazlopsUNR2qTDODVqYMkcoDP8CLaz59TbgGTEsaNxbFuWr
+WPJU4KlPYb1dyIb/59JGMwXfp2hq9dUryn8TSWECmy+Lh1WcyrpBRPZsz4chWXOw
+YFeHKlJBAgMBAAECggEAUF40f6gDo0VDxv19sBMRFTIRqQ+Qod/wtzzC0LBrhbSv
+f5leFfnyo5vXsT9MGLlbdOG9RPMwJtB+0VM/Nz7J9Zp53mab0p/TVdhOxizqOzDx
+CleYm9sLI0P7qt1u35Lst/5NNWf5hS9xZT3lZ8UeU3rwVP8QUnEqgnu3yCFBkUG2
+yD5PdXlD9blJzBvvXqCvko9xhfcOnXcPDCaKzDimXnO0Wal02TmLQ2EcyfRxhKFl
+IV77aMOdn0WU7xcDWaCVyYcz5YhpH9WpTnxYTUZvDSml3cZkcXaL9NDlbCbm6Yvs
+zdN5Q+HAeLhcbgW+Q6mCdcaFxQ2+FGCT77zZK8xE/wKBgQDQmejR7p6G78Xlp+75
+eZxTn8zYF3yu5MDx94L6Cq4lNZLUCK+NuYZwA5Xp43wNlFma0PYPTmhXVHQgiBid
+R3O4qKINMY0xa7FVuw4ABhz+yiVIwA92Sbl2f/Lw4fftwwdh+BzlD+URCpl+HQAs
+eOW448ZwACPN87DMkchkSIPKSwKBgQDJe52RW7zDdrhJ9aPGqyplGGdjVA5vUpgV
+sf6Qrad1Rj8EankmZkKL9Op6aDVY3yK65HwZX5bO1eG2wK/W781fWbG9ak3Ekmc9
+qLW5aV/p3cj4LHUSnKmDc1GXbCEsTMnzwKEBRXu+8T7DrJm6JMcyPxZ7UfZ0uUcn
+lPEdpca+IwKBgQCphImpIGr/aRa/PKt9XRBm/LOw39VZI1iQyf1MSSWf41uAp9ZS
+K/ROTvui6FTFjEsM/scXRTaR0XXVggPOvGQUKiYW5q/A+61O6AXGizFA9PE7n6hx
+DhSDchLxIhEizJzRRpnko/gY0y5NSC/98/lrON7n4ZU3JtQESmw44p0G5QKBgG9A
+RXnMuMcJF6sm6l65hng56GSNNkc7yOQ520FR0aRMvGEY1Xphfp8/BfW+8q32z3t4
+zBlKkb/1k2NQtAcvdCwRH7ZiKzy+Rilira0KRT6iCuUVzzMOs/70PvooZ4zJfb2N
+AJnuHu0I0kpDVMLWqfLRqP1A/Z/n6iUt9ZEUR1AXAoGBALqXVDl88bShxOyiW6//
+hVy/tw6na4uWtCSJ8SGblO5Td4ahG9HH8MVVSi5i31CtIrpx7zXoSL0t8BY+6wQU
+3yMZKWZVe+tXZBdD0C17R+TPvD2/HDRFa2+SmBFPxKGTU0IrrbvDrIEkg2E3IeXp
+ld1YJ8XDAH73+5kvnRRzoJ7g
+-----END PRIVATE KEY-----`;
+
+// ── PRODUCTOS BASE (catálogo) ───────────────────────────────────────────────
+const PRODUCTOS_BASE = [{"sku":"14010119","nombre":"BOTIN DE SEGURIDAD BERING LOW HW","categoria":"CALZADO"},{"sku":"14010204","nombre":"ZAPATO SEGURIDAD P/ACERO MOD-030 GYW NEGRO","categoria":"CALZADO"},{"sku":"14010203","nombre":"ZAPATO SEGURIDAD P/ACERO TIPO EJECUTIVO","categoria":"CALZADO"},{"sku":"14010202","nombre":"ZAPATO SEGURIDAD P/ACERO MOD-010 PU NEGRO","categoria":"CALZADO"},{"sku":"16020107","nombre":"POLAINA SOLDADOR CUERO","categoria":"CALZADO"},{"sku":"14010117","nombre":"BOTIN SEGURIDAD P/ACERO MOD-010 GYW DIELECTRI","categoria":"CALZADO"},{"sku":"14010101","nombre":"BOTIN SEGURIDAD P/ACERO STD","categoria":"CALZADO"},{"sku":"14010303","nombre":"ZAPATO SEGURIDAD DIALECTRICO","categoria":"CALZADO"},{"sku":"14010501","nombre":"BOTAS SEGURIDAD DE GOMA P/ACERO","categoria":"CALZADO"},{"sku":"91100111520","nombre":"BOTA PROFLEX 111 SOLDADOR NEGRO","categoria":"CALZADO"},{"sku":"150401463900","nombre":"BOTA LAKELAND POLIMERO ANTIACIDO","categoria":"CALZADO"},{"sku":"152601730459","nombre":"CALZADO SEGURIDAD MACK TEXAS","categoria":"CALZADO"},{"sku":"152622330739","nombre":"CALZADO SEGURIDAD MACK FEMME","categoria":"CALZADO"},{"sku":"14030601","nombre":"GUANTE DE CUERO P/SOLDADOR (TIPO INDURA)","categoria":"GUANTES"},{"sku":"14030103","nombre":"GUANTE CABRITILLA CORTO PUÑO REFORZADO ATOX","categoria":"GUANTES"},{"sku":"14030604","nombre":"GUANTE DE DESCARNE P/SOLDADOR REFORZADO","categoria":"GUANTES"},{"sku":"14030705","nombre":"GUANTE ANSELL COUCH N TUFF92-500","categoria":"GUANTES"},{"sku":"14030406","nombre":"GUANTE BEST NITRILO PUÑO TEJIDO MOD-7000","categoria":"GUANTES"},{"sku":"14030102","nombre":"GUANTE CABRITILLA CORTO SENCILLO","categoria":"GUANTES"},{"sku":"14030101","nombre":"GUANTE CABRITILLA CORTO AFRANELADO","categoria":"GUANTES"},{"sku":"14030105","nombre":"GUANTE CABRITILLA CON FORRO","categoria":"GUANTES"},{"sku":"14030106","nombre":"GUANTE CABRITILLA FORRO POLAR","categoria":"GUANTES"},{"sku":"14030201","nombre":"GUANTE NEOPRENE 14 BEST NEGRO ANTIACIDO","categoria":"GUANTES"},{"sku":"14030306","nombre":"GUANTE ANSELL HYFLEX 11-800 N-9","categoria":"GUANTES"},{"sku":"14030404","nombre":"GUANTE NITRILO FLOCADO","categoria":"GUANTES"},{"sku":"14030405","nombre":"GUANTE RECUBRIMIENTO NITRILO PUÑO TEJIDO","categoria":"GUANTES"},{"sku":"14030104","nombre":"GUANTE CABRITILLA REFORZADO SIN FORRO","categoria":"GUANTES"},{"sku":"14990260","nombre":"GUANTE QUIRURGICO BLANCO (100 UN) T-S","categoria":"GUANTES"},{"sku":"14030408","nombre":"GUANTE NITRILO DESECHABLE","categoria":"GUANTES"},{"sku":"53000510","nombre":"GUANTE MASTER PLUS L-9160","categoria":"GUANTES"},{"sku":"16020101","nombre":"GORRO SOLDADOR CUERO","categoria":"OTROS"},{"sku":"165803","nombre":"ARNES DIPHOTERIN CINT C/PORTA RADIO","categoria":"OTROS"},{"sku":"175161","nombre":"DIPHOTERINE SPRAY L/PIEL 100ML","categoria":"OTROS"},{"sku":"12160112","nombre":"LINTERNA LED C/IMAN RECARGABLE","categoria":"OTROS"},{"sku":"14020113","nombre":"PORTA CARETA PROTECTOR FACIAL","categoria":"OTROS"},{"sku":"16050125","nombre":"CAPA DE AGUA DE PVC","categoria":"OTROS"},{"sku":"16020115","nombre":"RODILLERA ACOLCHADA","categoria":"OTROS"},{"sku":"14990261","nombre":"CARETA FACIAL DIMENSION 330x220 mm","categoria":"OTROS"},{"sku":"14020226","nombre":"MICA CLARA PARA CARETA PROTECTOR FACIAL","categoria":"OTROS"},{"sku":"14020223","nombre":"ADAPTADOR PARA VISOR","categoria":"OTROS"},{"sku":"14050106","nombre":"CABO DE VIDA PERLON 1,8 MTS MSA","categoria":"OTROS"},{"sku":"14050104","nombre":"ARNES PARACAIDISTA 3 ARGOLLAS MSA","categoria":"OTROS"},{"sku":"14080120","nombre":"DIPHOTERINE SPRAY","categoria":"OTROS"},{"sku":"14080114","nombre":"ALCOHOL GEL","categoria":"OTROS"},{"sku":"14080102","nombre":"BOTIQUIN","categoria":"OTROS"},{"sku":"14020155","nombre":"VISOR CLARO 8x16","categoria":"OTROS"},{"sku":"16020110","nombre":"COLETO SOLDADOR CUERO","categoria":"OTROS"},{"sku":"14050105","nombre":"ARNES PARACAIDISTA 4 ARGOLLAS MSA","categoria":"OTROS"},{"sku":"14020315","nombre":"PROTECTOR DE OIDO T/CINTILLO PROTAC III H221A","categoria":"PROTECCION AUDITIVA"},{"sku":"14020304","nombre":"TAPON AUDITIVO 3M 1100","categoria":"PROTECCION AUDITIVA"},{"sku":"14020302","nombre":"PROTECTOR DE OIDO MSA SOUND CONTROL MOD-XLS","categoria":"PROTECCION AUDITIVA"},{"sku":"14020303","nombre":"PROTECTOR DE OIDO TIPO FONO PELTOR","categoria":"PROTECCION AUDITIVA"},{"sku":"14040204","nombre":"BARBIQUEJO C/GANCHO ABS P/CASCO","categoria":"PROTECCION CABEZA"},{"sku":"40470","nombre":"FONO PELTOR AL CASCO H510P3E (EX H6P3E)","categoria":"PROTECCION CABEZA"},{"sku":"43788","nombre":"LEGIONARIO CASCO NRJ","categoria":"PROTECCION CABEZA"},{"sku":"14040106","nombre":"CASCO SEGURIDAD V-GARD BLANCO","categoria":"PROTECCION CABEZA"},{"sku":"14040105","nombre":"CASCO SEGURIDAD V-GARD AZUL","categoria":"PROTECCION CABEZA"},{"sku":"12160109","nombre":"LINTERNA PARA CASCO","categoria":"PROTECCION CABEZA"},{"sku":"12160110","nombre":"LINTERNA CASCO RECARGABLE","categoria":"PROTECCION CABEZA"},{"sku":"14040104","nombre":"CASCO SEGURIDAD TOP-GARD MSA BLANCO","categoria":"PROTECCION CABEZA"},{"sku":"114040108","nombre":"CASCO SEGURIDAD ALA ANCHA","categoria":"PROTECCION CABEZA"},{"sku":"14040203","nombre":"VISERA PARA CASCO SEG. UNIVERSAL","categoria":"PROTECCION CABEZA"},{"sku":"14040103","nombre":"CASCO SEGURIDAD TOP-GARD MSA AZUL","categoria":"PROTECCION CABEZA"},{"sku":"16050121","nombre":"CUBRE NUCA ADOSABLE A CASCO","categoria":"PROTECCION CABEZA"},{"sku":"14040113","nombre":"VISERA PARA CASCO SEGURIDAD MSA","categoria":"PROTECCION CABEZA"},{"sku":"14040101","nombre":"CASCO SEGURIDAD CONTRA IMPACTO","categoria":"PROTECCION CABEZA"},{"sku":"14020311","nombre":"PROTECTOR OIDO P/CASCO","categoria":"PROTECCION CABEZA"},{"sku":"14020306","nombre":"FONO MSA SOUNDCONTROL XLS P/CASCO","categoria":"PROTECCION CABEZA"},{"sku":"14040201","nombre":"ARNES P/CASCO SEG. MSA MOD-V-GARD","categoria":"PROTECCION CABEZA"},{"sku":"14040111","nombre":"CASCO SEGURIDAD MSA V-GARD AMARILLO","categoria":"PROTECCION CABEZA"},{"sku":"7024","nombre":"MASCARA MEDIO ROSTRO 3M 7502 T-M","categoria":"PROTECCION RESPIRATORIA"},{"sku":"14020132","nombre":"FILTRO MSA ADVANTAGE P-100 N815369","categoria":"PROTECCION RESPIRATORIA"},{"sku":"40848","nombre":"MASCARA MEDIO ROSTRO 3M 7503 T-L","categoria":"PROTECCION RESPIRATORIA"},{"sku":"40849","nombre":"MASCARA MEDIO ROSTRO 3M 7501 T-S","categoria":"PROTECCION RESPIRATORIA"},{"sku":"47950","nombre":"FILTRO 3M 7093C ALTA EFICIENCIA P100","categoria":"PROTECCION RESPIRATORIA"},{"sku":"14020114","nombre":"PROTECTOR POLICARBONATO P/MASCARA DE SOLDAR","categoria":"PROTECCION RESPIRATORIA"},{"sku":"14020116","nombre":"RESPIRADOR ADVANTAGE MSA 420 N10102184","categoria":"PROTECCION RESPIRATORIA"},{"sku":"14020118","nombre":"RESPIRADOR ADVANTAGE MSA 4200 N10083782","categoria":"PROTECCION RESPIRATORIA"},{"sku":"14020130","nombre":"FILTRO MSA RESPIRADOR ADVANTAGE 200 P-100","categoria":"PROTECCION RESPIRATORIA"},{"sku":"14020133","nombre":"FILTRO MSA ADVANTAGE P-100 N815364","categoria":"PROTECCION RESPIRATORIA"},{"sku":"14020138","nombre":"RESPIRADOR 6800 MEDIUM FULLFACE","categoria":"PROTECCION RESPIRATORIA"},{"sku":"14020140","nombre":"FILTRO MSA ADVANTAGE GMC P-100","categoria":"PROTECCION RESPIRATORIA"},{"sku":"14020142","nombre":"RESPIRADOR 3M","categoria":"PROTECCION RESPIRATORIA"},{"sku":"14020143","nombre":"MASCARA DE SOLDAR FOTOSENSIBLE","categoria":"PROTECCION RESPIRATORIA"},{"sku":"14020146","nombre":"MICA PARA RESPIRADOR FULLFACE 3M","categoria":"PROTECCION RESPIRATORIA"},{"sku":"14020152","nombre":"FILTRO 3M SERIE 60923","categoria":"PROTECCION RESPIRATORIA"},{"sku":"201901400601","nombre":"RESPIRADOR ELIPSE COMPLETO CON FILTROS P3P100 SPR299","categoria":"PROTECCION RESPIRATORIA"},{"sku":"14020179","nombre":"CARTUCHO 3M VAPOR ORGANICO GAS ACIDO P100","categoria":"PROTECCION RESPIRATORIA"},{"sku":"14020156","nombre":"FILTRO 3M SERIE 2091-P100","categoria":"PROTECCION RESPIRATORIA"},{"sku":"14020404","nombre":"BLOQUEADOR SOLAR 55 1 KILO","categoria":"PROTECCION SOLAR"},{"sku":"14020411","nombre":"BLOQUEADOR SOLAR FAC 55 DE 125 GRS","categoria":"PROTECCION SOLAR"},{"sku":"14020407","nombre":"BLOQUEADOR SOLAR ENVASE 120 GRS","categoria":"PROTECCION SOLAR"},{"sku":"14020208","nombre":"LENTE SEGURIDAD CRISTAL FOTOCROMATICO KRULL","categoria":"PROTECCION VISUAL"},{"sku":"14020202","nombre":"LENTE PROTECTORES DE GAFAS OPTICAS CLARO","categoria":"PROTECCION VISUAL"},{"sku":"14020204","nombre":"LENTE SEGURIDAD","categoria":"PROTECCION VISUAL"},{"sku":"14020237","nombre":"LENTE TOP GUN OPTICO GRIS AF ULTRA","categoria":"PROTECCION VISUAL"},{"sku":"14020209","nombre":"LENTE SEGURIDAD FOTOCROMATICO MOD-SPY","categoria":"PROTECCION VISUAL"},{"sku":"14020231","nombre":"LENTE OXICORTE","categoria":"PROTECCION VISUAL"},{"sku":"14020101","nombre":"ANTIPARRA CONTRA VIENTO Y POLVO","categoria":"PROTECCION VISUAL"},{"sku":"14020215","nombre":"LENTE SEGURIDAD SUPERVISOR OSCURO","categoria":"PROTECCION VISUAL"},{"sku":"14020214","nombre":"LENTE SEGURIDAD STEELPRO SPY IN-OUT C/CORDON","categoria":"PROTECCION VISUAL"},{"sku":"14020213","nombre":"LENTE SEGURIDAD STEELPRO FOX CLARO C/CORDON","categoria":"PROTECCION VISUAL"},{"sku":"14020203","nombre":"LENTE PROTECTORES DE GAFAS OPTICAS GRIS","categoria":"PROTECCION VISUAL"},{"sku":"14020205","nombre":"LENTE SEGURIDAD CLARO MOD-SPY","categoria":"PROTECCION VISUAL"},{"sku":"16050119","nombre":"CHALECO GEOLOGO REFLECTANTE AMARILLO 360","categoria":"VESTIMENTA"},{"sku":"16050112","nombre":"CHAQUETA KRULL ANTIACIDO 700 CH","categoria":"VESTIMENTA"},{"sku":"16050107","nombre":"PANTALON KRULL ANTIACIDO 700 PT","categoria":"VESTIMENTA"},{"sku":"16050109","nombre":"TRAJE ANTIACIDO VERDE PU TIPO PESCADOR","categoria":"VESTIMENTA"},{"sku":"16050102","nombre":"CHALECO REFLECTANTE","categoria":"VESTIMENTA"},{"sku":"16030112","nombre":"SLACK DE GABARDINA (CHAQUETA/P)","categoria":"VESTIMENTA"},{"sku":"16030109","nombre":"OVEROL CANVAS CON REFLECTANTES","categoria":"VESTIMENTA"},{"sku":"16030104","nombre":"BUZO DESECHABLE BLANCO","categoria":"VESTIMENTA"},{"sku":"16030103","nombre":"BUZO RESISTELA ANTIACIDO VERDE","categoria":"VESTIMENTA"},{"sku":"16030101","nombre":"BUZO DESECHABLE KIMBERLY CLARK","categoria":"VESTIMENTA"},{"sku":"16020114","nombre":"PANTALON SOLDADOR CUERO","categoria":"VESTIMENTA"},{"sku":"16020108","nombre":"CHAQUETA SOLDADOR CUERO","categoria":"VESTIMENTA"},{"sku":"16050111","nombre":"TRAJE PVC IMPERMEABLE 2 PZAS","categoria":"VESTIMENTA"},{"sku":"16050101","nombre":"CHALECO GEOLOGO","categoria":"VESTIMENTA"}];
+
+// ── ESTADO ─────────────────────────────────────────────────────────────────
+let productos = [];   // [{sku, nombre, categoria, stock, zona, obs}]
+let openSku = null;
+let activeCat = 'Todas';
+let q = '';
+let token = null;
+let tokenExp = 0;
+
+// ── JWT / AUTH ─────────────────────────────────────────────────────────────
+async function getToken() {
+  if (token && Date.now() < tokenExp - 60000) return token;
+  const now = Math.floor(Date.now() / 1000);
+  const header = { alg: 'RS256', typ: 'JWT' };
+  const claim = {
+    iss: CLIENT_EMAIL,
+    scope: 'https://www.googleapis.com/auth/spreadsheets',
+    aud: 'https://oauth2.googleapis.com/token',
+    exp: now + 3600,
+    iat: now
+  };
+  const b64 = s => btoa(unescape(encodeURIComponent(JSON.stringify(s)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
+  const unsigned = b64(header) + '.' + b64(claim);
+  const keyData = PRIVATE_KEY.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\n/g, '');
+  const binaryKey = Uint8Array.from(atob(keyData), c => c.charCodeAt(0));
+  const cryptoKey = await crypto.subtle.importKey('pkcs8', binaryKey, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', cryptoKey, new TextEncoder().encode(unsigned));
+  const sigB64 = btoa(String.fromCharCode(...new Uint8Array(sig))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
+  const jwt = unsigned + '.' + sigB64;
+  const resp = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${jwt}`
+  });
+  const data = await resp.json();
+  token = data.access_token;
+  tokenExp = Date.now() + (data.expires_in * 1000);
+  return token;
+}
+
+// ── SHEETS API ─────────────────────────────────────────────────────────────
+const BASE = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}`;
+
+async function leerSheet() {
+  const tk = await getToken();
+  const r = await fetch(`${BASE}/values/${encodeURIComponent(SHEET_NAME)}`, {
+    headers: { Authorization: `Bearer ${tk}` }
+  });
+  const d = await r.json();
+  return d.values || [];
+}
+
+async function escribirSheet(values) {
+  const tk = await getToken();
+  await fetch(`${BASE}/values/${encodeURIComponent(SHEET_NAME)}?valueInputOption=RAW`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${tk}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ values })
+  });
+}
+
+// ── SINCRONIZACIÓN ─────────────────────────────────────────────────────────
+function setSyncStatus(estado) {
+  const el = document.getElementById('sync-status');
+  if (estado === 'ok') { el.textContent = 'Sincronizado'; el.className = 'sync-status ok'; }
+  else if (estado === 'loading') { el.textContent = 'Guardando...'; el.className = 'sync-status loading'; }
+  else if (estado === 'reading') { el.textContent = 'Cargando...'; el.className = 'sync-status loading'; }
+  else { el.textContent = 'Sin conexión'; el.className = 'sync-status err'; }
+}
+
+async function cargarDesdeSheet() {
+  setSyncStatus('reading');
+  try {
+    const rows = await leerSheet();
+    // rows[0] = headers: sku, nombre, categoria, stock, zona, obs
+    // Merge: base catalog + sheet data
+    const sheetMap = {};
+    rows.slice(1).forEach(r => {
+      if (r[0]) sheetMap[r[0]] = {
+        stock: r[3] !== undefined && r[3] !== '' ? Number(r[3]) : null,
+        zona: r[4] || '',
+        obs: r[5] || '',
+        stock_min: r[6] !== undefined && r[6] !== '' ? Number(r[6]) : null
+      };
+    });
+    // Build product list: base first, then any extras from sheet not in base
+    const baseSKUs = new Set(PRODUCTOS_BASE.map(p => p.sku));
+    const extras = rows.slice(1).filter(r => r[0] && !baseSKUs.has(r[0])).map(r => ({ sku: r[0], nombre: r[1] || '', categoria: r[2] || 'OTROS' }));
+    productos = [...PRODUCTOS_BASE, ...extras].map(p => ({
+      ...p,
+      ...(sheetMap[p.sku] || { stock: null, zona: '', obs: '' })
+    }));
+    setSyncStatus('ok');
+    render();
+  } catch(e) {
+    console.error(e);
+    setSyncStatus('error');
+    // Fallback: use base without sheet data
+    productos = PRODUCTOS_BASE.map(p => ({ ...p, stock: null, zona: '', obs: '', stock_min: null }));
+    render();
+  }
+}
+
+async function guardarEnSheet() {
+  setSyncStatus('loading');
+  try {
+    const rows = [['sku','nombre','categoria','stock','zona','obs','stock_min']];
+    productos.forEach(p => rows.push([p.sku, p.nombre, p.categoria, p.stock !== null ? p.stock : '', p.zona || '', p.obs || '', p.stock_min !== null ? p.stock_min : '']));
+    await escribirSheet(rows);
+    setSyncStatus('ok');
+  } catch(e) {
+    console.error(e);
+    setSyncStatus('error');
+  }
+}
+
+// ── RENDER ─────────────────────────────────────────────────────────────────
+function getCats() { return ['Todas', ...Array.from(new Set(productos.map(p => p.categoria))).sort()]; }
+
+function esCritico(p) {
+  return p.stock !== null && p.stock_min !== null && p.stock > 0 && p.stock <= p.stock_min;
+}
+
+function actualizarStats() {
+  let con = 0, sin = 0, crit = 0;
+  productos.forEach(p => {
+    if (p.stock !== null) {
+      if (p.stock > 0) con++; else sin++;
+    }
+    if (esCritico(p)) crit++;
+  });
+  document.getElementById('s-total').textContent = productos.length;
+  document.getElementById('s-cats').textContent = getCats().length - 1;
+  document.getElementById('s-con').textContent = con;
+  document.getElementById('s-sin').textContent = sin;
+  document.getElementById('s-crit').textContent = crit;
+}
+
+let filtroCritico = false;
+
+function filtrarCriticos() {
+  filtroCritico = !filtroCritico;
+  activeCat = 'Todas';
+  q = ''; document.getElementById('q').value = '';
+  renderPills(); renderGrid();
+}
+
+function renderPills() {
+  const pr = document.getElementById('pills');
+  pr.innerHTML = '';
+  // Critical filter pill
+  const bc = document.createElement('button');
+  bc.className = 'pill' + (filtroCritico ? ' critico' : '');
+  bc.innerHTML = '⚠ Stock crítico';
+  bc.onclick = () => { filtrarCriticos(); };
+  pr.appendChild(bc);
+  // Category pills
+  getCats().forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'pill' + (!filtroCritico && c === activeCat ? ' on' : '');
+    b.textContent = c === 'Todas' ? 'Todas' : c.charAt(0) + c.slice(1).toLowerCase();
+    b.onclick = () => { filtroCritico = false; activeCat = c; renderPills(); renderGrid(); };
+    pr.appendChild(b);
+  });
+}
+
+function renderGrid() {
+  const qn = q.toLowerCase();
+  let list = productos.filter(p =>
+    (activeCat === 'Todas' || p.categoria === activeCat) &&
+    (!qn || p.sku.toLowerCase().includes(qn) || p.nombre.toLowerCase().includes(qn))
+  );
+  if (filtroCritico) list = list.filter(p => esCritico(p));
+  document.getElementById('lbl').textContent =
+    filtroCritico ? `${list.length} producto${list.length!==1?'s':''} con stock crítico`
+    : list.length === productos.length ? `${productos.length} productos en catálogo` : `${list.length} de ${productos.length} productos`;
+  const g = document.getElementById('grid');
+  if (!list.length) {
+    g.innerHTML = filtroCritico
+      ? '<div class="empty">✅ No hay productos con stock crítico.</div>'
+      : '<div class="empty">No se encontraron productos.</div>';
+    actualizarStats(); return;
+  }
+  g.innerHTML = list.map(p => {
+    const critico = esCritico(p);
+    let bCls = 'nd', bTxt = 'Sin registro';
+    let cCls = 'card';
+    if (p.stock !== null) {
+      if (p.stock === 0) { bCls = 'sin'; bTxt = 'Sin stock'; cCls = 'card no-stock'; }
+      else if (critico) { bCls = 'warn'; bTxt = `${p.stock} unid. ⚠`; cCls = 'card critico'; }
+      else { bCls = 'ok'; bTxt = `${p.stock} unid.`; cCls = 'card has-stock'; }
+    }
+    const zona = p.zona ? `<div class="card-zona">${p.zona}</div>` : '';
+    return `<div class="${cCls}" onclick="abrirDetalle('${p.sku}')">
+      <div class="card-sku">${p.sku}</div>
+      <div class="card-name">${p.nombre}</div>
+      <div class="card-cat">${p.categoria.charAt(0)+p.categoria.slice(1).toLowerCase()}</div>
+      <div class="card-footer"><span class="badge ${bCls}">${bTxt}</span>${zona}</div>
+    </div>`;
+  }).join('');
+  actualizarStats();
+}
+
+function render() { renderPills(); renderGrid(); }
+
+document.getElementById('q').addEventListener('input', e => { q = e.target.value; renderGrid(); });
+
+// ── MODAL DETALLE ──────────────────────────────────────────────────────────
+function abrirDetalle(sku) {
+  openSku = sku;
+  const p = productos.find(x => x.sku === sku);
+  document.getElementById('m-sku').textContent = p.sku;
+  document.getElementById('m-name').textContent = p.nombre;
+  document.getElementById('m-cat').textContent = p.categoria;
+  const stockEl = document.getElementById('m-stock');
+  stockEl.textContent = p.stock !== null ? `${p.stock} unidades` : 'No registrado';
+  stockEl.className = 'val' + (p.stock !== null ? (p.stock > 0 ? (esCritico(p) ? ' amber' : ' green') : ' red') : '');
+  document.getElementById('m-zona').textContent = p.zona || 'No asignada';
+  document.getElementById('m-stock-min').textContent = p.stock_min !== null ? `${p.stock_min} unidades` : 'No definido';
+  const estadoEl = document.getElementById('m-estado');
+  if (p.stock === null) { estadoEl.textContent = 'Sin registro'; estadoEl.className = 'val'; }
+  else if (p.stock === 0) { estadoEl.textContent = '🔴 Sin stock'; estadoEl.className = 'val red'; }
+  else if (esCritico(p)) { estadoEl.textContent = '⚠ Crítico'; estadoEl.className = 'val amber'; }
+  else { estadoEl.textContent = '✅ Normal'; estadoEl.className = 'val green'; }
+  const obsBox = document.getElementById('m-obs-box');
+  if (p.obs) { obsBox.style.display = 'block'; document.getElementById('m-obs').textContent = p.obs; }
+  else { obsBox.style.display = 'none'; }
+  document.getElementById('e-stock').value = p.stock !== null ? p.stock : '';
+  document.getElementById('e-stock-min').value = p.stock_min !== null ? p.stock_min : '';
+  document.getElementById('e-zona').value = p.zona || '';
+  document.getElementById('e-obs').value = p.obs || '';
+  document.getElementById('confirm-eliminar').style.display = 'none';
+  document.getElementById('overlay-detalle').classList.add('show');
+}
+
+function cerrarDetalle() { document.getElementById('overlay-detalle').classList.remove('show'); openSku = null; }
+
+async function guardarDetalle() {
+  if (!openSku) return;
+  const btn = document.getElementById('btn-guardar');
+  btn.disabled = true; btn.textContent = 'Guardando...';
+  const sv = document.getElementById('e-stock').value;
+  const sm = document.getElementById('e-stock-min').value;
+  const p = productos.find(x => x.sku === openSku);
+  p.stock = sv === '' ? null : Math.max(0, parseInt(sv) || 0);
+  p.stock_min = sm === '' ? null : Math.max(0, parseInt(sm) || 0);
+  p.zona = document.getElementById('e-zona').value.trim();
+  p.obs = document.getElementById('e-obs').value.trim();
+  cerrarDetalle();
+  renderGrid();
+  await guardarEnSheet();
+  btn.disabled = false; btn.textContent = 'Guardar';
+}
+
+function toggleEliminar() {
+  const box = document.getElementById('confirm-eliminar');
+  box.style.display = box.style.display === 'block' ? 'none' : 'block';
+}
+
+async function confirmarEliminar() {
+  if (!openSku) return;
+  productos = productos.filter(p => p.sku !== openSku);
+  cerrarDetalle();
+  render();
+  await guardarEnSheet();
+}
+
+document.getElementById('overlay-detalle').addEventListener('click', e => {
+  if (e.target === document.getElementById('overlay-detalle')) cerrarDetalle();
+});
+
+// ── MODAL NUEVO ────────────────────────────────────────────────────────────
+function abrirNuevo() {
+  ['n-sku','n-nombre','n-zona','n-obs'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('n-stock').value = '';
+  document.getElementById('n-cat').value = '';
+  document.getElementById('err-sku').style.display = 'none';
+  document.getElementById('overlay-nuevo').classList.add('show');
+  setTimeout(() => document.getElementById('n-sku').focus(), 100);
+}
+
+function cerrarNuevo() { document.getElementById('overlay-nuevo').classList.remove('show'); }
+
+async function guardarNuevo() {
+  const sku = document.getElementById('n-sku').value.trim();
+  const nombre = document.getElementById('n-nombre').value.trim();
+  const cat = document.getElementById('n-cat').value;
+  document.getElementById('err-sku').style.display = 'none';
+  if (!sku || !nombre || !cat) { alert('Por favor completa el SKU, nombre y categoría.'); return; }
+  if (productos.find(p => p.sku === sku)) { document.getElementById('err-sku').style.display = 'block'; return; }
+  const btn = document.getElementById('btn-agregar');
+  btn.disabled = true; btn.textContent = 'Guardando...';
+  const sv = document.getElementById('n-stock').value;
+  const sm = document.getElementById('n-stock-min') ? document.getElementById('n-stock-min').value : '';
+  productos.push({
+    sku, nombre: nombre.toUpperCase(), categoria: cat,
+    stock: sv === '' ? null : Math.max(0, parseInt(sv) || 0),
+    stock_min: sm === '' ? null : Math.max(0, parseInt(sm) || 0),
+    zona: document.getElementById('n-zona').value.trim(),
+    obs: document.getElementById('n-obs').value.trim()
+  });
+  cerrarNuevo();
+  activeCat = 'Todas'; q = ''; document.getElementById('q').value = '';
+  render();
+  await guardarEnSheet();
+  btn.disabled = false; btn.textContent = 'Agregar producto';
+}
+
+document.getElementById('overlay-nuevo').addEventListener('click', e => {
+  if (e.target === document.getElementById('overlay-nuevo')) cerrarNuevo();
+});
+
+// ── SERVICE WORKER ─────────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/inventario-epp/sw.js')
+      .then(() => console.log('SW registrado'))
+      .catch(e => console.log('SW error:', e));
+  });
+}
+
+// ── INIT ───────────────────────────────────────────────────────────────────
+cargarDesdeSheet();
+</script>
+</body>
+</html>
